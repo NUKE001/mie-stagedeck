@@ -7264,7 +7264,7 @@ async function loadEngine(payload,words){
  recognizer=createKws(engine,{
    modelConfig:{transducer:{encoder:'/encoder',decoder:'/decoder',joiner:'/joiner'},tokens:'/tokens',debug:0},
    keywordsBuf:words,keywordsBufSize:new TextEncoder().encode(words).length,
-   keywordsScore:1.35,keywordsThreshold:.21,numTrailingBlanks:1,maxActivePaths:4
+   keywordsScore:1.35,keywordsThreshold:.21,numTrailingBlanks:1,maxActivePaths:8
  });
  for(const name of ['encoder','decoder','joiner','tokens'])engine.FS.unlink('/'+name);
  replaceStream();postMessage({ready:true});
