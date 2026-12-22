@@ -7904,7 +7904,8 @@ function displayFilm(t){
   const desired=desiredTime(v,t),delta=desired-v.currentTime;
   if(Math.abs(delta)>.15&&(!v.loop||Math.abs(delta)<v.duration-.2))v.currentTime=desired;
  }
- const frame=v.getVideoPlaybackQuality?.().totalVideoFrames||Math.floor(v.currentTime*30);
+ // Chrome batches presentation statistics on covered video elements. They are not a frame clock.
+ const frame=Math.floor(v.currentTime*60);
  if(fading||lastFrame!==frame){
   lastFrame=frame;
   ctx.drawImage(v,0,0,stage.width,stage.height);
