@@ -206,12 +206,12 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;color:#bfcee4;font-size:12px}
 <div id="stage"><canvas id="screen" width="1920" height="1080" aria-label="舞台上的小羊主持人"></canvas><div class="subtitle" hidden></div><button id="expand" aria-label="全屏预览" title="全屏预览"><svg><use href="#full"/></svg></button></div>
 </section>
 <aside>
-<div class="bar"><h2>互动方式</h2><span id="micstate">麦克风未开启</span></div>
+<div class="bar"><h2>互动方式</h2><span id="micstate">正在载入舞台</span></div>
 <div class="audio">
  <div class="switch" role="group" aria-label="互动方式">
-  <button id="command" aria-pressed="true">口令互动</button><button id="live" aria-pressed="false">真人代说</button>
+  <button disabled id="command" aria-pressed="true">口令互动</button><button disabled id="live" aria-pressed="false">真人代说</button>
  </div>
- <button id="mic" aria-pressed="false"><svg><use href="#micIcon"/></svg><span>开启麦克风</span></button>
+ <button disabled id="mic" aria-pressed="false"><svg><use href="#micIcon"/></svg><span>正在加载…</span></button>
  <div class="meters">
   <div class="labels"><label>输入音量</label><output id="db" aria-live="off">— dB</output></div>
   <div id="meter" aria-hidden="true"><div></div></div>
@@ -7515,7 +7515,7 @@ function stopMic(reason=''){
  session=null;
  if(s){
    s.abort.abort();
-   clearTimeout(s.timer);clearInterval(s.poll);
+   clearTimeout(s.timer);clearTimeout(s.rearm);clearInterval(s.poll);
    s.detach?.();
    s.stream?.getTracks().forEach(t=>{t.onended=null;t.stop()});
    s.source?.disconnect();s.worker?.terminate();
@@ -7528,6 +7528,8 @@ function blockRecognition(tail=0){
  const s=session;
  if(!s?.worker||!s.active)return;
  s.until=performance.now()+tail;
+ clearTimeout(s.rearm);
+ if(tail)s.rearm=setTimeout(()=>{if(s===session&&s.active)updateMic('on')},tail+12);
  s.worker.postMessage({reset:++s.sequence});
 }
 async function getPacket(s){
@@ -7581,7 +7583,7 @@ async function startMic(){
    }).then(stream=>{
     if(s!==session){stream.getTracks().forEach(t=>t.stop());return}
     s.stream=stream;
-    if(!live)updateMic('pending','正在准备本机识别，首次加载约 8 MB。');
+    if(!live)updateMic('pending',engineData?'正在准备本机识别，请稍候。':'正在加载约 8 MB 的口令文件，请稍候。');
    });
    s.timer=setTimeout(()=>{if(session===s)stopMic('等待超时，请确认权限和网络，或使用下方按钮。')},45000);
    await Promise.all([resume,audio]);
@@ -7689,12 +7691,13 @@ function micLevel(v){
 const defaults=()=>manual?'后台说话时小咩跟着动嘴，声音由现场音响输出。':'开启后，说出下方任意口令。也可以直接点击按钮试听。';
 function updateMic(status,details=''){
  const armed=status==='on',pending=status==='pending';
+ const cooling=armed&&!manual&&!busy()&&performance.now()<(session?.until||0);
  $('#mic span').textContent=({on:'关闭麦克风',pending:'取消开启',off:'开启麦克风',error:'重试麦克风'})[status];
  $('#mic').setAttribute('aria-pressed',String(armed||pending));
  $('#micstate').dataset.state=status;
- $('#micstate').textContent=({on:manual?'正在收音':busy()?'回应中 · 暂停识别':'正在听口令',pending:'准备中',off:'麦克风未开启',error:'未连接'})[status];
+ $('#micstate').textContent=({on:manual?'正在收音':busy()?'回应中 · 暂停识别':cooling?'即将继续识别':'正在听口令',pending:'准备中',off:'麦克风未开启',error:'未连接'})[status];
  $('#message').classList.toggle('error',status==='error');
- $('#message').textContent=details||(armed&&!manual?(busy()?'正在播放台词，说完自动继续听。':'说出下方口令，等小咩说完再说下一句。'):defaults());
+ $('#message').textContent=details||(armed&&!manual?(busy()?'正在播放台词，说完自动继续听。':'请用普通话说出下方口令，等小咩说完再说下一句。'):defaults());
 }
 function resetPlayback(){
  ++ticket;clearTimeout(endTimer);
@@ -7862,6 +7865,10 @@ async function run(){
    else opener?.postMessage(hello,location.protocol==='file:'?'*':location.origin);
  }else controls();
  ready=true;syncUI();draw();
+ if(!isScreen){
+  updateMic('off');
+  for(const id of ['#command','#live','#mic'])$(id).disabled=false;
+ }
 }
 run().catch(e=>{console.error(e);$('#state').textContent='载入失败';note('画面载入失败，请刷新后重试。')});
 </script>
